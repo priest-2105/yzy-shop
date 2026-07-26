@@ -1,9 +1,6 @@
 "use client";
 
-export type Colorway = {
-  name: string;
-  hex: string;
-};
+import type { Colorway } from "../lib/products";
 
 export function ColorSwatches({
   colors,

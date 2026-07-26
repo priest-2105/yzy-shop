@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
+import { CartProvider } from "./lib/cart-context";
 
 // The real Yeezy site is intentionally undesigned: plain system sans for
 // body copy, and a monospace face for UI chrome (size grid, labels,
@@ -33,7 +34,7 @@ export default function RootLayout({
       className={`${inter.variable} ${mono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col font-sans bg-white text-black">
-        {children}
+        <CartProvider>{children}</CartProvider>
       </body>
     </html>
   );
