@@ -62,9 +62,9 @@ export function ProductThumbnail3D({
         dpr={[1, 1.5]}
         camera={{ position: [-5.86, 5.64, -0.11], fov: 32 }}
       >
-        <ambientLight intensity={0.6} />
-        <directionalLight position={[3, 5, 2]} intensity={1.1} />
-        <directionalLight position={[-3, 2, -2]} intensity={0.4} />
+        <ambientLight intensity={0.8} />
+        <directionalLight position={[3, 5, 2]} intensity={1.3} />
+        <directionalLight position={[-3, 2, -2]} intensity={0.5} />
         <Suspense fallback={null}>
           <SlideModel color={color} spinning={active} />
         </Suspense>

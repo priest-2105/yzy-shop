@@ -3,13 +3,14 @@
 import {
   forwardRef,
   Suspense,
+  useCallback,
   useEffect,
   useImperativeHandle,
   useRef,
   useState,
   type RefObject,
 } from "react";
-import { Canvas } from "@react-three/fiber";
+import { Canvas, useThree } from "@react-three/fiber";
 import {
   Environment,
   Lightformer,
@@ -23,7 +24,20 @@ import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 const MODEL_PATH = "/models/slide.glb";
 const FULLSCREEN_HINT_KEY = "yzy-fit:seen-fullscreen-hint";
 
-function SlideModel({ color }: { color: string }) {
+// Elevated three-quarter viewing angle (chosen by hand via the console
+// logger below). Kept as a direction only — actual distance from the
+// target is calculated per-viewport so framing stays correct at any
+// screen size instead of using one fixed guessed distance.
+const VIEW_DIRECTION = new THREE.Vector3(-5.86, 5.44, -0.11).normalize();
+const FALLBACK_CAMERA_POSITION: [number, number, number] = [-5.86, 5.64, -0.11];
+
+function SlideModel({
+  color,
+  onBoundsReady,
+}: {
+  color: string;
+  onBoundsReady: (sphere: THREE.Sphere) => void;
+}) {
   const { scene } = useGLTF(MODEL_PATH, "/draco/");
   const materialRef = useRef<THREE.MeshStandardMaterial | undefined>(undefined);
 
@@ -45,13 +59,71 @@ function SlideModel({ color }: { color: string }) {
         child.receiveShadow = true;
       }
     });
-  }, [scene]);
+
+    const box = new THREE.Box3().setFromObject(scene);
+    const sphere = new THREE.Sphere();
+    box.getBoundingSphere(sphere);
+    onBoundsReady(sphere);
+  }, [scene, onBoundsReady]);
 
   useEffect(() => {
     materialRef.current?.color.set(color);
   }, [color]);
 
   return <primitive object={scene} />;
+}
+
+/**
+ * Frames the camera to fit the model's actual bounding sphere for the
+ * current canvas size/aspect and fov — recalculated on every resize
+ * (window resize, orientation change, entering/exiting fullscreen) so the
+ * default view is never "too zoomed in" on a narrow viewport, and never
+ * carries over a zoom level from a different-sized viewport.
+ */
+function CameraRig({
+  bounds,
+  controlsRef,
+}: {
+  bounds: THREE.Sphere | null;
+  controlsRef: RefObject<OrbitControlsImpl | null>;
+}) {
+  const { camera, size } = useThree();
+
+  useEffect(() => {
+    if (!bounds || size.width === 0 || size.height === 0) return;
+    const persp = camera as THREE.PerspectiveCamera;
+    const aspect = size.width / size.height;
+    const vFov = THREE.MathUtils.degToRad(persp.fov);
+    const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
+
+    // Distance required to fit the bounding sphere vertically and
+    // horizontally; the larger of the two is the actual binding
+    // constraint (e.g. horizontal on narrow/portrait viewports).
+    const distV = bounds.radius / Math.sin(vFov / 2);
+    const distH = bounds.radius / Math.sin(hFov / 2);
+    const padding = 1.3;
+    const distance = Math.max(distV, distH) * padding;
+
+    camera.position
+      .copy(bounds.center)
+      .addScaledVector(VIEW_DIRECTION, distance);
+    camera.lookAt(bounds.center);
+    persp.updateProjectionMatrix();
+
+    const controls = controlsRef.current;
+    if (controls) {
+      controls.target.copy(bounds.center);
+      controls.minDistance = distance * 0.35;
+      controls.maxDistance = distance * 2.2;
+      controls.update();
+      // So a later reset() (or simply re-entering this same size) lands
+      // back on this calculated framing, not the original construction
+      // defaults.
+      controls.saveState();
+    }
+  }, [bounds, size.width, size.height, camera, controlsRef]);
+
+  return null;
 }
 
 function round(n: number) {
@@ -77,34 +149,40 @@ function Scene({
   zoomEnabled: boolean;
   controlsRef: RefObject<OrbitControlsImpl | null>;
 }) {
+  const [bounds, setBounds] = useState<THREE.Sphere | null>(null);
+  const handleBoundsReady = useCallback((s: THREE.Sphere) => setBounds(s), []);
+
   return (
     <>
-      <ambientLight intensity={0.4} />
+      <ambientLight intensity={0.7} />
       <directionalLight
         position={[3, 5, 2]}
-        intensity={1.2}
+        intensity={1.6}
         castShadow
         shadow-mapSize={[1024, 1024]}
       />
+      {/* Fill light from the opposite side so the shadow side of the
+          model doesn't read as too dark against the white background. */}
+      <directionalLight position={[-4, 2, 3]} intensity={0.6} />
       <Suspense fallback={null}>
-        <SlideModel color={color} />
+        <SlideModel color={color} onBoundsReady={handleBoundsReady} />
         {/* Synthetic studio env map (no external HDR fetch) for soft
             reflections on the material. */}
         <Environment resolution={256}>
           <Lightformer
-            intensity={2}
+            intensity={2.4}
             rotation-x={Math.PI / 2}
             position={[0, 5, -2]}
             scale={[10, 10, 1]}
           />
           <Lightformer
-            intensity={1}
+            intensity={1.3}
             rotation-y={Math.PI / 2}
             position={[-5, 1, 0]}
             scale={[10, 2, 1]}
           />
           <Lightformer
-            intensity={1}
+            intensity={1.3}
             rotation-y={-Math.PI / 2}
             position={[5, 1, 0]}
             scale={[10, 2, 1]}
@@ -118,14 +196,12 @@ function Scene({
           far={2}
         />
       </Suspense>
+      <CameraRig bounds={bounds} controlsRef={controlsRef} />
       <OrbitControls
         ref={controlsRef}
         makeDefault
         enablePan={false}
         enableZoom={zoomEnabled}
-        target={[0, 0.2, 0]}
-        minDistance={1.2}
-        maxDistance={6}
         onEnd={(e) => {
           const controls = e?.target as OrbitControlsImpl | undefined;
           if (controls) logCameraPose(controls);
@@ -184,11 +260,11 @@ export const ProductViewer3D = forwardRef<
         setShowHint(true);
       } else if (!active) {
         setShowHint(false);
-        // Exiting fullscreen shouldn't carry over whatever zoom/pan the
-        // user ended up at inside fullscreen — snap back to the default
-        // framing used outside of it.
-        controlsRef.current?.reset();
       }
+      // No manual camera reset needed here: entering/exiting fullscreen
+      // changes the canvas size, which CameraRig picks up via useThree's
+      // `size` and re-fits automatically — so the non-fullscreen view
+      // never inherits whatever zoom level was set inside fullscreen.
     };
     document.addEventListener("fullscreenchange", onChange);
     return () => document.removeEventListener("fullscreenchange", onChange);
@@ -220,7 +296,7 @@ export const ProductViewer3D = forwardRef<
         shadows
         dpr={[1, 2]}
         gl={{ preserveDrawingBuffer: true }}
-        camera={{ position: [-5.86, 5.64, -0.11], fov: 32 }}
+        camera={{ position: FALLBACK_CAMERA_POSITION, fov: 32 }}
       >
         <Scene color={color} zoomEnabled={isFullscreen} controlsRef={controlsRef} />
       </Canvas>
