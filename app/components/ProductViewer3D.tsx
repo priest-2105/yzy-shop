@@ -7,6 +7,7 @@ import {
   useImperativeHandle,
   useRef,
   useState,
+  type RefObject,
 } from "react";
 import { Canvas } from "@react-three/fiber";
 import {
@@ -67,7 +68,15 @@ function logCameraPose(controls: OrbitControlsImpl) {
   );
 }
 
-function Scene({ color }: { color: string }) {
+function Scene({
+  color,
+  zoomEnabled,
+  controlsRef,
+}: {
+  color: string;
+  zoomEnabled: boolean;
+  controlsRef: RefObject<OrbitControlsImpl | null>;
+}) {
   return (
     <>
       <ambientLight intensity={0.4} />
@@ -110,8 +119,10 @@ function Scene({ color }: { color: string }) {
         />
       </Suspense>
       <OrbitControls
+        ref={controlsRef}
         makeDefault
         enablePan={false}
+        enableZoom={zoomEnabled}
         target={[0, 0.2, 0]}
         minDistance={1.2}
         maxDistance={6}
@@ -151,6 +162,7 @@ export const ProductViewer3D = forwardRef<
   { color?: string }
 >(function ProductViewer3D({ color = "#e8e6e1" }, handleRef) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const controlsRef = useRef<OrbitControlsImpl>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showHint, setShowHint] = useState(false);
 
@@ -172,6 +184,10 @@ export const ProductViewer3D = forwardRef<
         setShowHint(true);
       } else if (!active) {
         setShowHint(false);
+        // Exiting fullscreen shouldn't carry over whatever zoom/pan the
+        // user ended up at inside fullscreen — snap back to the default
+        // framing used outside of it.
+        controlsRef.current?.reset();
       }
     };
     document.addEventListener("fullscreenchange", onChange);
@@ -206,14 +222,14 @@ export const ProductViewer3D = forwardRef<
         gl={{ preserveDrawingBuffer: true }}
         camera={{ position: [-5.86, 5.64, -0.11], fov: 32 }}
       >
-        <Scene color={color} />
+        <Scene color={color} zoomEnabled={isFullscreen} controlsRef={controlsRef} />
       </Canvas>
 
       <button
         type="button"
         onClick={toggleFullscreen}
         aria-label={isFullscreen ? "Exit fullscreen" : "View fullscreen"}
-        className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full border border-black/10 bg-white/80 text-black backdrop-blur transition-colors hover:bg-white"
+        className="absolute bottom-4 right-4 flex h-9 w-9 items-center justify-center rounded-full border border-black/10 bg-white/80 text-black backdrop-blur transition-colors hover:bg-white"
       >
         <ExpandIcon />
       </button>

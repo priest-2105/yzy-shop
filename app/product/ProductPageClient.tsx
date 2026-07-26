@@ -67,12 +67,12 @@ export function ProductPageClient() {
     <div className="flex flex-1 flex-col bg-white text-black">
       <SiteHeader ref={cartRef} bump={cartBump} />
 
-      <main className="relative flex-1">
-        <div className="absolute inset-0">
+      <main className="flex flex-1 flex-col">
+        <div className="h-[65vh] md:h-[70vh]">
           <ProductViewer3D ref={viewerRef} color={colorway.hex} />
         </div>
 
-        <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-5 border-t border-black/5 bg-white/60 px-5 py-5 backdrop-blur-md">
+        <div className="flex flex-col items-center gap-5 border-t border-black/5 bg-white/60 px-5 py-5 backdrop-blur-md">
           <p className="font-label text-xs tracking-wide">${PRODUCT_PRICE}</p>
 
           <ColorSwatches
