@@ -20,7 +20,7 @@ export function ProductTile({
   return (
     <Link
       href={href}
-      className="group flex flex-col"
+      className="group flex cursor-pointer flex-col"
       onMouseEnter={() => setActive(true)}
       onMouseLeave={() => setActive(false)}
       onTouchStart={() => setActive(true)}

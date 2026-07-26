@@ -18,7 +18,7 @@ export const SiteHeader = forwardRef<
         <button
           aria-label="Back"
           onClick={() => router.back()}
-          className="text-black/70"
+          className="cursor-pointer text-black/70"
         >
           <svg
             width="18"
@@ -39,7 +39,7 @@ export const SiteHeader = forwardRef<
         ref={cartRef}
         href="/cart"
         aria-label="Cart"
-        className={`relative flex text-black/80 transition-transform ${
+        className={`relative flex cursor-pointer text-black/80 transition-transform ${
           bump ? "scale-125" : "scale-100"
         }`}
       >

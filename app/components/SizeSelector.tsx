@@ -36,7 +36,7 @@ export function SizeSelector({
             transform: revealed ? "scale(1)" : "scale(0.2)",
             opacity: revealed ? 1 : 0,
           }}
-          className={`font-label border py-1.5 text-[11px] transition-[transform,opacity,background-color,border-color] duration-300 ease-out ${
+          className={`font-label cursor-pointer border py-1.5 text-[11px] transition-[transform,opacity,background-color,border-color] duration-300 ease-out ${
             active === size
               ? "border-black bg-black text-white"
               : "border-black/20 text-black hover:border-black"

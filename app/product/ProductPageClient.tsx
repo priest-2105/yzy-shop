@@ -108,7 +108,7 @@ export function ProductPageClient() {
           <button
             type="button"
             onClick={handleAddToCart}
-            className="font-label w-full max-w-[200px] rounded-sm border border-black py-2 text-[10px] tracking-[0.1em] text-black transition-colors hover:bg-black hover:text-white"
+            className="font-label w-full max-w-[200px] cursor-pointer rounded-sm border border-black py-2 text-[10px] tracking-[0.1em] text-black transition-colors hover:bg-black hover:text-white"
           >
             ADD TO CART
           </button>
