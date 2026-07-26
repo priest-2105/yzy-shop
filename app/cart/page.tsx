@@ -47,7 +47,7 @@ export default function CartPage() {
                       type="button"
                       aria-label="Decrease quantity"
                       onClick={() => setQty(item.id, item.qty - 1)}
-                      className="px-2 py-1 hover:bg-black/5"
+                      className="cursor-pointer px-2 py-1 hover:bg-black/5"
                     >
                       –
                     </button>
@@ -56,7 +56,7 @@ export default function CartPage() {
                       type="button"
                       aria-label="Increase quantity"
                       onClick={() => setQty(item.id, item.qty + 1)}
-                      className="px-2 py-1 hover:bg-black/5"
+                      className="cursor-pointer px-2 py-1 hover:bg-black/5"
                     >
                       +
                     </button>
@@ -70,7 +70,7 @@ export default function CartPage() {
                     type="button"
                     aria-label="Remove"
                     onClick={() => removeItem(item.id)}
-                    className="text-black/40 hover:text-black"
+                    className="cursor-pointer text-black/40 hover:text-black"
                   >
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
                       <path d="M6 6l12 12M18 6L6 18" />
@@ -82,7 +82,7 @@ export default function CartPage() {
           )}
 
           {items.length > 0 && (
-            <Link href="/" className="font-label mt-6 inline-block text-[11px] tracking-wide underline underline-offset-4">
+            <Link href="/" className="font-label mt-6 inline-block cursor-pointer text-[11px] tracking-wide underline underline-offset-4">
               CONTINUE SHOPPING
             </Link>
           )}
@@ -110,7 +110,7 @@ export default function CartPage() {
 
             <button
               type="button"
-              className="font-label mt-6 w-full rounded-sm border border-black py-2.5 text-[10px] tracking-[0.1em] transition-colors hover:bg-black hover:text-white"
+              className="font-label mt-6 w-full cursor-pointer rounded-sm border border-black py-2.5 text-[10px] tracking-[0.1em] transition-colors hover:bg-black hover:text-white"
             >
               CHECKOUT
             </button>

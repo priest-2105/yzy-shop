@@ -20,7 +20,7 @@ export function ColorSwatches({
           aria-label={c.name}
           title={c.name}
           onClick={() => onSelect(c.hex)}
-          className={`h-7 w-7 border transition-all ${
+          className={`h-7 w-7 cursor-pointer border transition-all ${
             active === c.hex
               ? "border-black ring-1 ring-offset-2 ring-black"
               : "border-black/10 hover:scale-105"
