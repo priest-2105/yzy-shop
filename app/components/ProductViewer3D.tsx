@@ -22,7 +22,7 @@ import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 
 const MODEL_PATH = "/models/slide.glb";
-const FULLSCREEN_HINT_KEY = "yzy-fit:seen-fullscreen-hint";
+const IMMERSIVE_HINT_KEY = "yzy-fit:seen-fullscreen-hint";
 
 // Elevated three-quarter viewing angle (chosen by hand via the console
 // logger below). Kept as a direction only — actual distance from the
@@ -226,6 +226,21 @@ function ExpandIcon() {
   );
 }
 
+function CloseIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+    >
+      <path d="M6 6l12 12M18 6L6 18" />
+    </svg>
+  );
+}
+
 export type ProductViewer3DHandle = {
   /** Bounding rect of the rendered canvas, for fly-to-cart style animations. */
   getBoundingRect: () => DOMRect | null;
@@ -239,7 +254,11 @@ export const ProductViewer3D = forwardRef<
 >(function ProductViewer3D({ color = "#e8e6e1" }, handleRef) {
   const containerRef = useRef<HTMLDivElement>(null);
   const controlsRef = useRef<OrbitControlsImpl>(null);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  // CSS-driven "immersive view" instead of the native Fullscreen API:
+  // iOS Safari doesn't support requestFullscreen() on arbitrary elements
+  // at all, so relying on it left the button dead on iPhone. This works
+  // identically on every device.
+  const [isImmersive, setIsImmersive] = useState(false);
   const [showHint, setShowHint] = useState(false);
 
   useImperativeHandle(handleRef, () => ({
@@ -253,22 +272,35 @@ export const ProductViewer3D = forwardRef<
   }));
 
   useEffect(() => {
-    const onChange = () => {
-      const active = !!document.fullscreenElement;
-      setIsFullscreen(active);
-      if (active && localStorage.getItem(FULLSCREEN_HINT_KEY) !== "1") {
+    const previousOverflow = document.body.style.overflow;
+    if (isImmersive) {
+      document.body.style.overflow = "hidden";
+      if (localStorage.getItem(IMMERSIVE_HINT_KEY) !== "1") {
         setShowHint(true);
-      } else if (!active) {
-        setShowHint(false);
       }
-      // No manual camera reset needed here: entering/exiting fullscreen
-      // changes the canvas size, which CameraRig picks up via useThree's
-      // `size` and re-fits automatically — so the non-fullscreen view
-      // never inherits whatever zoom level was set inside fullscreen.
+    } else {
+      document.body.style.overflow = previousOverflow;
+      setShowHint(false);
+    }
+    return () => {
+      document.body.style.overflow = previousOverflow;
     };
-    document.addEventListener("fullscreenchange", onChange);
-    return () => document.removeEventListener("fullscreenchange", onChange);
-  }, []);
+    // No manual camera reset needed here: toggling immersive mode resizes
+    // the canvas container, which CameraRig picks up via useThree's
+    // `size` and re-fits automatically — so the non-immersive view never
+    // inherits whatever zoom level was set inside immersive mode.
+  }, [isImmersive]);
+
+  // Escape is a nice-to-have on desktop; mobile has no such key, which is
+  // why there's always a visible close button too.
+  useEffect(() => {
+    if (!isImmersive) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsImmersive(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isImmersive]);
 
   useEffect(() => {
     if (!showHint) return;
@@ -277,37 +309,36 @@ export const ProductViewer3D = forwardRef<
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showHint]);
 
-  const toggleFullscreen = () => {
-    if (document.fullscreenElement) {
-      document.exitFullscreen();
-    } else {
-      containerRef.current?.requestFullscreen();
-    }
-  };
-
   const dismissHint = () => {
     setShowHint(false);
-    localStorage.setItem(FULLSCREEN_HINT_KEY, "1");
+    localStorage.setItem(IMMERSIVE_HINT_KEY, "1");
   };
 
   return (
-    <div ref={containerRef} className="relative h-full w-full bg-white">
+    <div
+      ref={containerRef}
+      className={
+        isImmersive
+          ? "fixed inset-0 z-100 bg-white"
+          : "relative h-full w-full bg-white"
+      }
+    >
       <Canvas
         shadows
         dpr={[1, 2]}
         gl={{ preserveDrawingBuffer: true }}
         camera={{ position: FALLBACK_CAMERA_POSITION, fov: 32 }}
       >
-        <Scene color={color} zoomEnabled={isFullscreen} controlsRef={controlsRef} />
+        <Scene color={color} zoomEnabled={isImmersive} controlsRef={controlsRef} />
       </Canvas>
 
       <button
         type="button"
-        onClick={toggleFullscreen}
-        aria-label={isFullscreen ? "Exit fullscreen" : "View fullscreen"}
+        onClick={() => setIsImmersive((v) => !v)}
+        aria-label={isImmersive ? "Exit fullscreen view" : "View fullscreen"}
         className="absolute bottom-4 right-4 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-white/80 text-black backdrop-blur transition-colors hover:bg-white"
       >
-        <ExpandIcon />
+        {isImmersive ? <CloseIcon /> : <ExpandIcon />}
       </button>
 
       {showHint && (
@@ -320,7 +351,7 @@ export const ProductViewer3D = forwardRef<
             <span className="text-white/40">·</span>
             <span>SCROLL TO ZOOM</span>
             <span className="text-white/40">·</span>
-            <span>ESC TO EXIT</span>
+            <span>TAP ✕ TO EXIT</span>
           </div>
         </div>
       )}
